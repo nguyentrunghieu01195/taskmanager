@@ -3,13 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import taskService from '../services/taskService';
 import EditTaskModal from '../components/EditTaskModal';
-import { LogOut, RefreshCw } from 'lucide-react';
+import { LogOut, RefreshCw, Save, RotateCcw, Trash2 } from 'lucide-react';
+
+const DRAFT_KEY_PREFIX = 'tasks_draft_';
 
 const Tasks = () => {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editingTask, setEditingTask] = useState(null);
+  const [hasDraft, setHasDraft] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState(null);
+  const [saveSuccess, setSaveSuccess] = useState(false);
   
   const getDefaultDates = () => {
     const now = new Date();
@@ -33,6 +38,24 @@ const Tasks = () => {
   const { user, logout } = useContext(AuthContext);
   const navigate = useNavigate();
 
+  const getDraftKey = () => `${DRAFT_KEY_PREFIX}${user?.user_id}`;
+
+  // Kiểm tra bản lưu tạm khi user được xác định
+  useEffect(() => {
+    if (user?.user_id) {
+      const draft = localStorage.getItem(getDraftKey());
+      if (draft) {
+        try {
+          const parsed = JSON.parse(draft);
+          setHasDraft(true);
+          setDraftSavedAt(parsed.savedAt || null);
+        } catch {
+          localStorage.removeItem(getDraftKey());
+        }
+      }
+    }
+  }, [user]);
+
   const fetchTasks = async () => {
     setLoading(true);
     setError('');
@@ -47,13 +70,11 @@ const Tasks = () => {
 
       // Add date filters if set
       if (startDate) {
-        // Convert YYYY-MM-DD to start of day timestamp (seconds)
         const startTimestamp = Math.floor(new Date(startDate).setHours(0, 0, 0, 0) / 1000);
         params['filtering[task_completed_date:between][0]'] = startTimestamp;
       }
 
       if (endDate) {
-        // Convert YYYY-MM-DD to end of day timestamp (seconds)
         const endTimestamp = Math.floor(new Date(endDate).setHours(23, 59, 59, 999) / 1000);
         params['filtering[task_completed_date:between][1]'] = endTimestamp;
       }
@@ -80,11 +101,58 @@ const Tasks = () => {
     navigate('/login');
   };
 
+  // Lưu tạm dữ liệu vào localStorage
+  const saveDraft = () => {
+    const now = new Date().toISOString();
+    const draftData = {
+      tasks,
+      savedAt: now,
+    };
+    localStorage.setItem(getDraftKey(), JSON.stringify(draftData));
+    setHasDraft(true);
+    setDraftSavedAt(now);
+    setSaveSuccess(true);
+    setTimeout(() => setSaveSuccess(false), 2500);
+  };
+
+  // Khôi phục bản lưu tạm vào state hiện tại
+  const restoreDraft = () => {
+    const draft = localStorage.getItem(getDraftKey());
+    if (!draft) return;
+    try {
+      const parsed = JSON.parse(draft);
+      const draftTasks = parsed.tasks || [];
+
+      // Gộp thay đổi từ bản nháp vào danh sách hiện tại dựa trên id
+      setTasks(prev => {
+        const draftMap = {};
+        draftTasks.forEach(t => { draftMap[t.id] = t; });
+        return prev.map(task =>
+          draftMap[task.id]
+            ? { ...task, task_name: draftMap[task.id].task_name, task_weight: draftMap[task.id].task_weight, task_description: draftMap[task.id].task_description }
+            : task
+        );
+      });
+
+      setHasDraft(false);
+      setDraftSavedAt(null);
+      localStorage.removeItem(getDraftKey());
+    } catch {
+      setError('Không thể khôi phục bản lưu tạm. Bản nháp có thể đã bị lỗi.');
+    }
+  };
+
+  // Xóa bản lưu tạm
+  const deleteDraft = () => {
+    localStorage.removeItem(getDraftKey());
+    setHasDraft(false);
+    setDraftSavedAt(null);
+  };
+
   const updateTask = async () => {
     setLoading(true);
     setError('');
     try {
-      // Gọi API cập nhật cho từng công việc trong danh sách
       const updatePromises = tasks.map(task => 
         taskService.updateTask(task.id, {
           task_name: task.task_name,
@@ -93,8 +161,12 @@ const Tasks = () => {
       );
       
       await Promise.all(updatePromises);
+      // Tự động xóa bản lưu tạm sau khi cập nhật thành công
+      localStorage.removeItem(getDraftKey());
+      setHasDraft(false);
+      setDraftSavedAt(null);
       alert('Đã cập nhật thành công tất cả công việc!');
-      await fetchTasks(); // Tải lại danh sách để đảm bảo dữ liệu đồng bộ
+      await fetchTasks();
     } catch (err) {
       console.error('Lỗi cập nhật hàng loạt:', err);
       setError(err.response?.data?.message || 'Có lỗi xảy ra khi cập nhật hàng loạt công việc');
@@ -102,6 +174,12 @@ const Tasks = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const formatDraftTime = (isoString) => {
+    if (!isoString) return '';
+    const d = new Date(isoString);
+    return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
   };
 
   return (
@@ -165,6 +243,47 @@ const Tasks = () => {
           </div>
         </div>
 
+        {/* Banner lưu tạm */}
+        {hasDraft && (
+          <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-amber-50 border border-amber-300 rounded-lg shadow-sm">
+            <div className="flex items-start gap-3">
+              <span className="text-amber-500 mt-0.5">
+                <Save className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-amber-800">Phát hiện bản nháp lưu tạm chưa cập nhật lên hệ thống.</p>
+                {draftSavedAt && (
+                  <p className="text-xs text-amber-600 mt-0.5">Được lưu lúc: {formatDraftTime(draftSavedAt)}</p>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <button
+                onClick={restoreDraft}
+                className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-amber-800 bg-amber-200 hover:bg-amber-300 rounded-md transition-colors cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Khôi phục
+              </button>
+              <button
+                onClick={deleteDraft}
+                className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-md transition-colors cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Xóa bản nháp
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Thông báo lưu tạm thành công */}
+        {saveSuccess && (
+          <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 text-sm rounded-lg shadow-sm flex items-center gap-2">
+            <Save className="h-4 w-4" />
+            Đã lưu tạm thành công!
+          </div>
+        )}
+
         {error && (
           <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-md shadow-sm border border-red-100">
             {error}
@@ -223,12 +342,21 @@ const Tasks = () => {
                 <td className="px-6 py-4 whitespace-nowrap font-bold">{tasks.reduce((total, task) => total + parseFloat(task.task_weight), 0)}</td>
                 <td />
                 <td className="px-6 py-4 whitespace-nowrap font-bold">
-                  <button
-                    onClick={updateTask}
-                    className="px-6 py-2 bg-blue-500 hover:bg-primary-700 text-white font-semibold rounded-md shadow-sm transition-colors cursor-pointer"
-                  >
-                    Cập nhật
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={saveDraft}
+                      className="flex items-center gap-1.5 px-5 py-2 bg-amber-400 hover:bg-amber-500 text-white font-semibold rounded-md shadow-sm transition-colors cursor-pointer text-sm"
+                    >
+                      <Save className="h-4 w-4" />
+                      Lưu tạm
+                    </button>
+                    <button
+                      onClick={updateTask}
+                      className="px-6 py-2 bg-blue-500 hover:bg-primary-700 text-white font-semibold rounded-md shadow-sm transition-colors cursor-pointer"
+                    >
+                      Cập nhật
+                    </button>
+                  </div>
                 </td>
 
               </tr>
