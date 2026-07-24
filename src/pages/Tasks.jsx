@@ -153,14 +153,25 @@ const Tasks = () => {
     setLoading(true);
     setError('');
     try {
-      const updatePromises = tasks.map(task => 
-        taskService.updateTask(task.id, {
-          task_name: task.task_name,
-          task_weight: task.task_weight,
-        })
+      const results = await Promise.allSettled(
+        tasks.map(task =>
+          taskService.updateTask(task.id, {
+            task_name: task.task_name,
+            task_weight: task.task_weight,
+            task_description: task.task_description,
+          })
+        )
       );
-      
-      await Promise.all(updatePromises);
+
+      const failedCount = results.filter(r => r.status === 'rejected').length;
+
+      if (failedCount > 0) {
+        // Giữ lại bản nháp để người dùng thử lại các mục lỗi
+        setError(`Cập nhật thất bại ${failedCount}/${tasks.length} công việc. Các mục còn lại đã được lưu.`);
+        alert(`Có ${failedCount} công việc cập nhật thất bại, vui lòng thử lại.`);
+        return;
+      }
+
       // Tự động xóa bản lưu tạm sau khi cập nhật thành công
       localStorage.removeItem(getDraftKey());
       setHasDraft(false);
@@ -168,9 +179,7 @@ const Tasks = () => {
       alert('Đã cập nhật thành công tất cả công việc!');
       await fetchTasks();
     } catch (err) {
-      console.error('Lỗi cập nhật hàng loạt:', err);
       setError(err.response?.data?.message || 'Có lỗi xảy ra khi cập nhật hàng loạt công việc');
-      alert('Cập nhật thất bại, vui lòng kiểm tra lại console.');
     } finally {
       setLoading(false);
     }

@@ -43,10 +43,8 @@ axiosClient.interceptors.response.use(
     const originalRequest = error.config;
 
     if (error.response?.status === 401 && !originalRequest._retry) {
-      console.log('Phát hiện lỗi 401, đang kiểm tra refresh token...');
       
       if (isRefreshing) {
-        console.log('Đang có tiến trình refresh token khác, đợi...');
         return new Promise(function(resolve, reject) {
           failedQueue.push({ resolve, reject });
         }).then(token => {
@@ -62,7 +60,6 @@ axiosClient.interceptors.response.use(
 
       const refreshToken = localStorage.getItem('refreshToken');
       if (!refreshToken) {
-        console.log('Không tìm thấy refresh token, thực hiện logout.');
         isRefreshing = false;
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
@@ -70,11 +67,8 @@ axiosClient.interceptors.response.use(
         return Promise.reject(error);
       }
 
-      console.log('Đang gọi API refresh token...');
-      console.log('refresh_token', refreshToken);
       try {
         const { data } = await axios.post(`${baseURL}/refresh_token`, { refresh_token: refreshToken });
-        console.log('Refresh token thành công!', data);
         
         const newAccessToken = data.access_token || data.accessToken;
         const newRefreshToken = data.token || data.refreshToken;
@@ -90,7 +84,6 @@ axiosClient.interceptors.response.use(
         originalRequest.headers.Authorization = newAccessToken;
         return axiosClient(originalRequest);
       } catch (err) {
-        console.error('Refresh token thất bại:', err);
         processQueue(err, null);
         isRefreshing = false;
         
