@@ -304,35 +304,35 @@ const Tasks = () => {
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
           </div>
         ) : (
-          <table className="min-w-full divide-y divide-slate-200">
+          <table className="min-w-full table-fixed divide-y divide-slate-200">
             <thead className="bg-slate-50">
               <tr>
-                <th className="w-5">STT</th>
+                <th className="w-16 px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">STT</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Tên công việc</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Khối lượng</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Tên dự án</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-10">Thao tác</th>
+                <th className="w-28 px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Khối lượng</th>
+                <th className="w-56 px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Tên dự án</th>
+                <th className="w-24 px-6 py-3 text-center text-xs font-medium text-slate-500 uppercase tracking-wider">Thao tác</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-slate-200">
               {tasks.map((task, index) => (
                 <tr key={task.id}>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-6 py-4 align-top">
                     <div className="text-sm font-medium text-slate-900">{index + 1}</div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm font-medium text-slate-900">{task.task_name}</div>
+                  <td className="px-6 py-4 align-top">
+                    <div className="text-sm font-medium text-slate-900 break-words">{task.task_name}</div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-6 py-4 align-top">
                     <div className="text-sm text-slate-500">{task.task_weight}</div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-slate-500">{task.project_name}</div>
+                  <td className="px-6 py-4 align-top">
+                    <div className="text-sm text-slate-500 break-words">{task.project_name}</div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium flex justify-center">
-                    <button 
-                      onClick={() => setEditingTask(task)} 
-                      className="text-primary-600 hover:text-primary-900 cursor-pointer"
+                  <td className="px-6 py-4 align-top text-center">
+                    <button
+                      onClick={() => setEditingTask(task)}
+                      className="text-sm font-medium text-primary-600 hover:text-primary-900 cursor-pointer"
                     >
                       Sửa
                     </button>
@@ -346,30 +346,33 @@ const Tasks = () => {
                   </td>
                 </tr>
               )}
+            </tbody>
+            <tfoot className="bg-slate-50">
               <tr>
-                <td className="px-6 py-4 whitespace-nowrap font-bold" colSpan={2}>Tổng khối lượng:</td>
-                <td className="px-6 py-4 whitespace-nowrap font-bold">{tasks.reduce((total, task) => total + parseFloat(task.task_weight), 0)}</td>
-                <td />
-                <td className="px-6 py-4 whitespace-nowrap font-bold">
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={saveDraft}
-                      className="flex items-center gap-1.5 px-5 py-2 bg-amber-400 hover:bg-amber-500 text-white font-semibold rounded-md shadow-sm transition-colors cursor-pointer text-sm"
-                    >
-                      <Save className="h-4 w-4" />
-                      Lưu tạm
-                    </button>
-                    <button
-                      onClick={updateTask}
-                      className="px-6 py-2 bg-blue-500 hover:bg-primary-700 text-white font-semibold rounded-md shadow-sm transition-colors cursor-pointer"
-                    >
-                      Cập nhật
-                    </button>
+                <td colSpan={5} className="px-6 py-4">
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div className="text-sm font-bold text-slate-800">
+                      Tổng khối lượng: {tasks.reduce((total, task) => total + (parseFloat(task.task_weight) || 0), 0)}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={saveDraft}
+                        className="flex items-center gap-1.5 px-5 py-2 bg-amber-400 hover:bg-amber-500 text-white font-semibold rounded-md shadow-sm transition-colors cursor-pointer text-sm"
+                      >
+                        <Save className="h-4 w-4" />
+                        Lưu tạm
+                      </button>
+                      <button
+                        onClick={updateTask}
+                        className="px-6 py-2 bg-blue-500 hover:bg-primary-700 text-white font-semibold rounded-md shadow-sm transition-colors cursor-pointer"
+                      >
+                        Cập nhật
+                      </button>
+                    </div>
                   </div>
                 </td>
-
               </tr>
-            </tbody>
+            </tfoot>
           </table>
         )}
       </main>
