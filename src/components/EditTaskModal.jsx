@@ -6,6 +6,27 @@ const WEIGHT_TO_LEVEL = { 1: '0', 8: '1', 16: '2', 32: '3', 48: '4', 80: '5' };
 const LEVEL_TO_WEIGHT = { '0': 1, '1': 8, '2': 16, '3': 32, '4': 48, '5': 80 };
 const getLevelFromWeight = (weight) => WEIGHT_TO_LEVEL[Number(weight)] ?? '';
 
+// Render CRM rich-text safely: strip scripts, inline event handlers, dangerous
+// URLs and embeds. Dependency-free (uses the browser's DOMParser) so it does
+// not require touching the lockfiles / adding a package.
+const sanitizeHtml = (html) => {
+  if (!html || typeof window === 'undefined' || !window.DOMParser) return '';
+  const doc = new DOMParser().parseFromString(String(html), 'text/html');
+  doc.querySelectorAll('script, style, iframe, object, embed, link, meta, form, base, svg').forEach((el) => el.remove());
+  doc.querySelectorAll('*').forEach((el) => {
+    [...el.attributes].forEach((attr) => {
+      const name = attr.name.toLowerCase();
+      const value = (attr.value || '').replace(/\s+/g, '').toLowerCase();
+      if (name.startsWith('on')) el.removeAttribute(attr.name);
+      else if ((name === 'href' || name === 'src' || name === 'xlink:href') &&
+               (value.startsWith('javascript:') || value.startsWith('data:text/html'))) el.removeAttribute(attr.name);
+      else if (name === 'style' && value.includes('expression(')) el.removeAttribute(attr.name);
+      else if (name === 'srcdoc' || name === 'formaction') el.removeAttribute(attr.name);
+    });
+  });
+  return doc.body.innerHTML;
+};
+
 const EditTaskModal = ({ task, onClose, onSave }) => {
   const [formData, setFormData] = useState({
     task_name: '',
@@ -116,17 +137,16 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
             </div>
             
             <div>
-              <label htmlFor="task_description" className="block text-sm font-semibold text-slate-700 mb-1">
-                Nội dung ck
+              <label className="block text-sm font-semibold text-slate-700 mb-1">
+                Nội dung công việc
               </label>
-              <textarea
-                id="task_description"
-                name="task_description"
-                value={formData.task_description}
-                onChange={handleChange}
-                rows={4}
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all"
+              <div
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg max-h-64 overflow-auto text-sm text-slate-700 leading-relaxed break-words"
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(formData.task_description) }}
               />
+              {!formData.task_description && (
+                <p className="mt-1 text-xs text-slate-400 italic">(Không có nội dung)</p>
+              )}
             </div>
           </div>
           
