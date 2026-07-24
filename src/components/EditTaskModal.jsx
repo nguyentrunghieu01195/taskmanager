@@ -2,6 +2,10 @@
 import { useState, useEffect } from 'react';
 import { X, Save } from 'lucide-react';
 
+const WEIGHT_TO_LEVEL = { 1: '0', 8: '1', 16: '2', 32: '3', 48: '4', 80: '5' };
+const LEVEL_TO_WEIGHT = { '0': 1, '1': 8, '2': 16, '3': 32, '4': 48, '5': 80 };
+const getLevelFromWeight = (weight) => WEIGHT_TO_LEVEL[Number(weight)] ?? '';
+
 const EditTaskModal = ({ task, onClose, onSave }) => {
   const [formData, setFormData] = useState({
     task_name: '',
@@ -9,17 +13,7 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
     task_description: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [level, setLevel] = useState(() => {
-    switch (task.task_weight) {
-      case 1: return 0;
-      case 8: return 1;
-      case 16: return 2;
-      case 32: return 3;
-      case 48: return 4;
-      case 80: return 5;
-      default: return null;
-    }
-  });
+  const [level, setLevel] = useState(() => getLevelFromWeight(task.task_weight));
 
   useEffect(() => {
     if (task) {
@@ -29,17 +23,7 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
         task_description: task.task_description || '',
       });
 
-      setLevel(() => {
-        switch (task.task_weight) {
-          case 1: return 0;
-          case 8: return 1;
-          case 16: return 2;
-          case 32: return 3;
-          case 48: return 4;
-          case 80: return 5;
-          default: return null;
-        }
-      });
+      setLevel(getLevelFromWeight(task.task_weight));
     }
   }, [task]);
 
@@ -60,22 +44,13 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
     setLevel(value);
     
     if (value !== "") {
-      const levelToWeight = {
-        "0": 1,
-        "1": 8,
-        "2": 16,
-        "3": 32,
-        "4": 48,
-        "5": 80
-      };
-
       // Xóa [Lx] cũ nếu có ở đầu hoặc cuối tên
       let cleanName = formData.task_name.replace(/\[L\d\]\s*/g, '').trim();
       
       setFormData(prev => ({
         ...prev,
         task_name: `[L${value}] ${cleanName}`,
-        task_weight: levelToWeight[value] || prev.task_weight
+        task_weight: LEVEL_TO_WEIGHT[value] || prev.task_weight
       }));
     }
   };
@@ -144,7 +119,14 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
               <label htmlFor="task_description" className="block text-sm font-semibold text-slate-700 mb-1">
                 Nội dung ck
               </label>
-              <div dangerouslySetInnerHTML={{__html: formData.task_description}} />
+              <textarea
+                id="task_description"
+                name="task_description"
+                value={formData.task_description}
+                onChange={handleChange}
+                rows={4}
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all"
+              />
             </div>
           </div>
           
