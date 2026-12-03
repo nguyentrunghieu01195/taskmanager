@@ -1,11 +1,9 @@
 import axios from 'axios';
 
-const baseURL =
-  import.meta.env.DEV && import.meta.env.VITE_API_BASE_URL
-    ? '/api-proxy'
-    : import.meta.env.VITE_API_BASE_URL;
+// Always call through same-origin /api-proxy (Vite proxy in dev/preview, Vercel rewrite in production)
+// so Laravel 2FA session cookies are preserved across /authenticate -> /authenticate/2fa/verify.
+const baseURL = '/api-proxy';
 
-// Use backend URL (or Vite dev proxy to preserve 2FA session cookies)
 const axiosClient = axios.create({
   baseURL: baseURL,
   withCredentials: true,
