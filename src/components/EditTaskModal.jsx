@@ -2,6 +2,31 @@
 import { useState, useEffect } from 'react';
 import { X, Save } from 'lucide-react';
 
+const WEIGHT_TO_LEVEL = { 1: '0', 8: '1', 16: '2', 32: '3', 48: '4', 80: '5' };
+const LEVEL_TO_WEIGHT = { '0': 1, '1': 8, '2': 16, '3': 32, '4': 48, '5': 80 };
+const getLevelFromWeight = (weight) => WEIGHT_TO_LEVEL[Number(weight)] ?? '';
+
+// Render CRM rich-text safely: strip scripts, inline event handlers, dangerous
+// URLs and embeds. Dependency-free (uses the browser's DOMParser) so it does
+// not require touching the lockfiles / adding a package.
+const sanitizeHtml = (html) => {
+  if (!html || typeof window === 'undefined' || !window.DOMParser) return '';
+  const doc = new DOMParser().parseFromString(String(html), 'text/html');
+  doc.querySelectorAll('script, style, iframe, object, embed, link, meta, form, base, svg').forEach((el) => el.remove());
+  doc.querySelectorAll('*').forEach((el) => {
+    [...el.attributes].forEach((attr) => {
+      const name = attr.name.toLowerCase();
+      const value = (attr.value || '').replace(/\s+/g, '').toLowerCase();
+      if (name.startsWith('on')) el.removeAttribute(attr.name);
+      else if ((name === 'href' || name === 'src' || name === 'xlink:href') &&
+               (value.startsWith('javascript:') || value.startsWith('data:text/html'))) el.removeAttribute(attr.name);
+      else if (name === 'style' && value.includes('expression(')) el.removeAttribute(attr.name);
+      else if (name === 'srcdoc' || name === 'formaction') el.removeAttribute(attr.name);
+    });
+  });
+  return doc.body.innerHTML;
+};
+
 const EditTaskModal = ({ task, onClose, onSave }) => {
   const [formData, setFormData] = useState({
     task_name: '',
@@ -9,17 +34,7 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
     task_description: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [level, setLevel] = useState(() => {
-    switch (task.task_weight) {
-      case 1: return 0;
-      case 8: return 1;
-      case 16: return 2;
-      case 32: return 3;
-      case 48: return 4;
-      case 80: return 5;
-      default: return null;
-    }
-  });
+  const [level, setLevel] = useState(() => getLevelFromWeight(task.task_weight));
 
   useEffect(() => {
     if (task) {
@@ -29,17 +44,7 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
         task_description: task.task_description || '',
       });
 
-      setLevel(() => {
-        switch (task.task_weight) {
-          case 1: return 0;
-          case 8: return 1;
-          case 16: return 2;
-          case 32: return 3;
-          case 48: return 4;
-          case 80: return 5;
-          default: return null;
-        }
-      });
+      setLevel(getLevelFromWeight(task.task_weight));
     }
   }, [task]);
 
@@ -60,22 +65,13 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
     setLevel(value);
     
     if (value !== "") {
-      const levelToWeight = {
-        "0": 1,
-        "1": 8,
-        "2": 16,
-        "3": 32,
-        "4": 48,
-        "5": 80
-      };
-
       // Xóa [Lx] cũ nếu có ở đầu hoặc cuối tên
       let cleanName = formData.task_name.replace(/\[L\d\]\s*/g, '').trim();
       
       setFormData(prev => ({
         ...prev,
         task_name: `[L${value}] ${cleanName}`,
-        task_weight: levelToWeight[value] || prev.task_weight
+        task_weight: LEVEL_TO_WEIGHT[value] || prev.task_weight
       }));
     }
   };
@@ -141,10 +137,16 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
             </div>
             
             <div>
-              <label htmlFor="task_description" className="block text-sm font-semibold text-slate-700 mb-1">
-                Nội dung ck
+              <label className="block text-sm font-semibold text-slate-700 mb-1">
+                Nội dung công việc
               </label>
-              <div dangerouslySetInnerHTML={{__html: formData.task_description}} />
+              <div
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg max-h-64 overflow-auto text-sm text-slate-700 leading-relaxed break-words"
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(formData.task_description) }}
+              />
+              {!formData.task_description && (
+                <p className="mt-1 text-xs text-slate-400 italic">(Không có nội dung)</p>
+              )}
             </div>
           </div>
           
