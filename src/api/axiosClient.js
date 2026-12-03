@@ -1,10 +1,14 @@
 import axios from 'axios';
 
-const baseURL = import.meta.env.VITE_API_BASE_URL;
+const baseURL =
+  import.meta.env.DEV && import.meta.env.VITE_API_BASE_URL
+    ? '/api-proxy'
+    : import.meta.env.VITE_API_BASE_URL;
 
-// Use mock backend URL
+// Use backend URL (or Vite dev proxy to preserve 2FA session cookies)
 const axiosClient = axios.create({
   baseURL: baseURL,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -41,8 +45,11 @@ axiosClient.interceptors.response.use(
   (response) => response.data,
   async (error) => {
     const originalRequest = error.config;
+    const requestUrl = originalRequest?.url || '';
+    const isAuthEndpoint =
+      requestUrl.includes('/authenticate') || requestUrl.includes('/refresh_token');
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && !originalRequest?._retry && !isAuthEndpoint) {
       console.log('Phát hiện lỗi 401, đang kiểm tra refresh token...');
       
       if (isRefreshing) {
